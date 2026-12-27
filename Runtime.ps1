@@ -25,7 +25,8 @@ function Get-NativeRuntimes([string]$Rid) {
 
 function Get-RuntimePlan([string[]]$Runtimes) {
     $best = $null
-    foreach ($major in 10, 11) {
+    # Try .NET 11 first; switch to 10 only if it needs fewer installers.
+    foreach ($major in 11, 10) {
         $versions = " $major\.0\.\d+ \["
         $missing = @(
             # On Windows the Desktop installer also provides Microsoft.NETCore.App.

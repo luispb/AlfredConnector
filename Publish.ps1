@@ -22,7 +22,7 @@ try {
             }
             continue
         }
-        dotnet publish $project -c Release -f net10.0-windows -r $rid --self-contained true --disable-build-servers `
+        dotnet publish $project -c Release -f net11.0-windows -r $rid --self-contained true --disable-build-servers `
             --artifacts-path $build -o $dest
         if ($LASTEXITCODE -ne 0) { throw "Failed to publish AlfredConnector for $rid." }
 

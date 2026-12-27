@@ -13,17 +13,19 @@ $desktop10 = @('Microsoft.NETCore.App 10.0.2 [Core]', 'Microsoft.WindowsDesktop.
 $asp10 = 'Microsoft.AspNetCore.App 10.0.2 [ASP]'
 $desktop11 = @('Microsoft.NETCore.App 11.0.1 [Core]', 'Microsoft.WindowsDesktop.App 11.0.1 [Desktop]')
 $asp11 = 'Microsoft.AspNetCore.App 11.0.1 [ASP]'
-Assert-Plan @() 10 'windowsdesktop-runtime,aspnetcore-runtime'
+Assert-Plan @() 11 'windowsdesktop-runtime,aspnetcore-runtime'
 Assert-Plan ($desktop10 + $asp10) 10 ''
 Assert-Plan ($desktop11 + $asp11) 11 ''
 Assert-Plan ($desktop10 + $desktop11 + $asp11) 11 ''
-Assert-Plan ($desktop10 + $asp10 + $desktop11 + $asp11) 10 ''
-Assert-Plan ($desktop10 + $asp11) 10 'aspnetcore-runtime'
+Assert-Plan ($desktop10 + $asp10 + $desktop11) 10 ''
+Assert-Plan ($desktop10 + $asp10 + $desktop11 + $asp11) 11 ''
+Assert-Plan ($desktop10 + $asp11) 11 'windowsdesktop-runtime'
+Assert-Plan ($desktop10 + $desktop11) 11 'aspnetcore-runtime'
 Assert-Plan $desktop11 11 'aspnetcore-runtime'
 Assert-Plan @($asp10) 10 'windowsdesktop-runtime'
 Assert-Plan @($desktop10[1], $asp10) 10 'dotnet-runtime'
 Assert-Plan ($desktop10 + 'Microsoft.AspNetCore.App 10.0.3-preview.1 [ASP]') 10 'aspnetcore-runtime'
-Assert-Plan (($desktop11 + $asp11) -replace '11\.0\.', '12.0.') 10 'windowsdesktop-runtime,aspnetcore-runtime'
+Assert-Plan (($desktop11 + $asp11) -replace '11\.0\.', '12.0.') 11 'windowsdesktop-runtime,aspnetcore-runtime'
 
 $file = @{
     name = 'windowsdesktop-runtime-win-arm64.exe'

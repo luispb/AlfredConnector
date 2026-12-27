@@ -7,9 +7,11 @@ Both downloads support **Windows x64 and ARM64**. The installer detects your pro
 | Package | When to use it |
 | --- | --- |
 | `AlfredConnector-Windows.zip` | Recommended. Reuses a compatible system installation of .NET 10 or 11. Downloads missing components only with your approval. |
-| `AlfredConnector-Windows-Offline.zip` | Includes .NET 10. Use it without an internet connection during setup or if you cannot install system-wide runtimes. |
+| `AlfredConnector-Windows-Offline.zip` | Includes .NET 11. Use it without an internet connection during setup or if you cannot install system-wide runtimes. |
 
-The lightweight installer looks for stable, native versions of the .NET Runtime, Windows Desktop Runtime, and ASP.NET Core Runtime **in the same major version**. It chooses the version that needs fewer installers, preferring .NET 10 LTS on a tie. Windows Desktop includes the base runtime. The installer ignores previews, other architectures, and untested versions such as .NET 12.
+The lightweight installer looks for stable, native versions of the .NET Runtime, Windows Desktop Runtime, and ASP.NET Core Runtime **in the same major version**. Windows Desktop includes the base runtime. The installer ignores previews, other architectures, and untested versions such as .NET 12.
+
+Setup chooses the version that needs fewer installers. **If the counts are equal, it chooses .NET 11.** This includes PCs with both versions fully installed and PCs with neither version installed. If only .NET 10 is complete, setup uses it without downloading .NET 11.
 
 If anything is missing, setup asks for permission before downloading the latest stable patch in the selected channel. It checks each installer against Microsoft's SHA-512 hash and verifies its Microsoft Authenticode signature. Only the Microsoft installers request elevation. If the required runtimes are already present, setup does not contact Microsoft.
 
