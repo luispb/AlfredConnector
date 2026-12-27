@@ -11,9 +11,22 @@ $rid = switch ($cpu.Architecture) {
     default { throw "Unsupported processor architecture: $($cpu.Architecture). Windows x64 or ARM64 is required." }
 }
 $source = Join-Path $PSScriptRoot $rid
-foreach ($file in 'AlfredConnector.exe', 'AlfredConnector.dll', 'coreclr.dll') {
+$plan = $null
+$files = @('AlfredConnector.exe', 'AlfredConnector.dll', 'AlfredConnector.runtimeconfig.json', 'AlfredConnector.deps.json')
+if (Test-Path -LiteralPath (Join-Path $source 'coreclr.dll') -PathType Leaf) {
+    Write-Host "Using the offline package ($rid)."
+}
+else {
+    . (Join-Path $PSScriptRoot 'Runtime.ps1')
+    $plan = Get-RuntimePlan -Runtimes @(Get-NativeRuntimes $rid)
+    $framework = "net$($plan.Major).0-windows"
+    $source = Join-Path $source $framework
+    Write-Host "Selected $framework ($rid)."
+    if ($plan.Missing.Count) { Write-Host "Required downloads: $($plan.Missing -join ', ')" }
+}
+foreach ($file in $files) {
     if (-not (Test-Path -LiteralPath (Join-Path $source $file) -PathType Leaf)) {
-        throw "Missing $rid\$file. Extract the entire ZIP and run Install.ps1 from the extracted folder."
+        throw "Missing $source\$file. Extract the entire ZIP and run Install.ps1 from the extracted folder."
     }
 }
 
@@ -23,6 +36,25 @@ if (Test-Path -LiteralPath $app) {
     throw "$app already exists. Stop AlfredConnector and rename that folder before upgrading."
 }
 if (-not $PSCmdlet.ShouldProcess($app, "Install AlfredConnector ($rid)")) { return }
+
+if ($plan -and $plan.Missing.Count) {
+    $channel = "$($plan.Major).0"
+    if (-not $PSCmdlet.ShouldContinue(
+        "Download and install $($plan.Missing -join ', ') for .NET $channel ($rid) system-wide? Only Microsoft's installers will request administrator privileges.",
+        'Missing Microsoft runtimes')) {
+        throw 'Installation canceled. Use the offline package to avoid installing shared runtimes.'
+    }
+    $url = "https://dotnetcli.blob.core.windows.net/dotnet/release-metadata/$channel/releases.json"
+    $metadata = Invoke-RestMethod -UseBasicParsing -Uri $url -MaximumRedirection 0 -TimeoutSec 60
+    foreach ($component in $plan.Missing) {
+        $file = Get-RuntimeInstaller $metadata $plan.Major $rid $component
+        Install-RuntimePack $file
+    }
+    $check = Get-RuntimePlan -Runtimes @(Get-NativeRuntimes $rid)
+    if ($check.Major -ne $plan.Major -or $check.Missing.Count) {
+        throw "The required .NET $channel runtimes are still unavailable. Check the installation and retry."
+    }
+}
 
 if (-not (Test-Path -LiteralPath $root)) {
     $null = New-Item -ItemType Directory -Path $root -Force
