@@ -27,14 +27,14 @@ internal sealed class Settings
         if (Host is not { Length: > 0 and <= 253 } || !Host.Contains('.') ||
             Host.Split('.').Any(label => !Regex.IsMatch(label, @"\A[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?\z")) ||
             Uri.CheckHostName(Host) != UriHostNameType.Dns || IPAddress.TryParse(Host, out _))
-            return "Escribe solo el dominio DNS del Gateway, sin protocolo, puerto ni ruta.";
+            return "Enter only the Gateway's DNS name, without a protocol, port, or path.";
         if (Port is < MinPort or > MaxPort)
-            return $"El puerto local debe estar entre {MinPort} y {MaxPort}.";
+            return $"The local port must be between {MinPort} and {MaxPort}.";
         if (Mode is not (CompanionMode.Direct or CompanionMode.Store))
-            return "Selecciona la instalación de Windows Companion que vas a usar.";
+            return "Select the edition of Windows Companion you want to use.";
         if (ClientId is null || !Regex.IsMatch(ClientId, @"\A[A-Za-z0-9_-]{16,128}\.access\z") ||
             ClientSecret is null || !Regex.IsMatch(ClientSecret, @"\A(?:[0-9A-Fa-f]{64}|cfast_[A-Za-z0-9]{48})\z"))
-            return "Revisa el Client ID y el Client Secret del Service Token de Cloudflare Access.";
+            return "Check the Client ID and Client Secret for your Cloudflare Access service token.";
         return null;
     }
 

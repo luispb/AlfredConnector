@@ -1,83 +1,88 @@
 # AlfredConnector
 
-Conecta **OpenClaw Windows Companion** a un Gateway protegido por **Cloudflare Access**. Companion habla con `ws://127.0.0.1:18943` y el conector abre `wss://gateway.example.org/` con el Service Token del equipo. Sustituye el dominio de ejemplo por el tuyo. OpenClaw sigue gestionando la autenticación y el emparejamiento del nodo.
+AlfredConnector connects **OpenClaw Windows Companion** to a Gateway protected by **Cloudflare Access**. Companion connects to `ws://127.0.0.1:18943` on your PC. AlfredConnector then opens a secure WebSocket to `wss://gateway.example.org/` using a Cloudflare Access service token for that PC. Replace the example domain with your own. OpenClaw still handles node authentication and pairing.
 
-Un solo ZIP incluye los ejecutables autónomos para **Windows x64 y ARM64**. El instalador elige el procesador; en el formulario eliges la edición de Companion. La edición no depende del procesador.
+One ZIP includes self-contained builds for **Windows x64 and ARM64**. The installer detects your processor architecture. In the setup dialog, choose the edition of Companion you installed, regardless of your processor.
 
-| Edición | Identidad admitida en la sesión actual |
+| Companion edition | Required identity in the current Windows session |
 | --- | --- |
-| Instalación directa | `%LOCALAPPDATA%\OpenClawTray\OpenClaw.Tray.WinUI.exe` |
-| Microsoft Store | Familia `OpenClawFoundation.OpenClaw_rfcbke2p71se2` y `OpenClaw.Tray.WinUI.exe` en la carpeta del paquete que Windows identifica bajo `%ProgramFiles%\WindowsApps` |
+| Direct installation | `%LOCALAPPDATA%\OpenClawTray\OpenClaw.Tray.WinUI.exe` |
+| Microsoft Store | Package family `OpenClawFoundation.OpenClaw_rfcbke2p71se2` and `OpenClaw.Tray.WinUI.exe` in the versioned package folder that Windows identifies under `%ProgramFiles%\WindowsApps` |
 
-Solo se permite la edición elegida. El conector comprueba la conexión TCP, el proceso, la sesión, la ruta y las cabeceras locales antes de abrir el WebSocket remoto. No identifica al cliente solo por el nombre del ejecutable. Comprueba el origen y la firma de Companion antes de instalarlo, especialmente si usas la edición directa: su ruta es modificable por tu cuenta.
+AlfredConnector accepts connections only from the selected edition. Before opening the remote WebSocket, it checks the local request headers, TCP connection, owning process, Windows session, and executable path. The filename alone is not enough. Verify the source and digital signature of Companion before installing it, especially for a direct installation, where your account can modify the executable.
 
-## Instalación por usuario
+## Install for the current user
 
-1. Instala Companion. Verifica que el Gateway esté publicado con TLS en la raíz del dominio, puerto 443, con WebSockets habilitados y protegido por Cloudflare Access.
-2. En Cloudflare Zero Trust crea un **Service Token** exclusivo para este equipo. En la aplicación del Gateway añade una política **Service Auth → Include → Service Token** para ese token. Conserva las políticas existentes.
-3. Extrae **todo** `AlfredConnector-Windows.zip` en una carpeta local. Si tienes el código fuente en vez del ZIP, consulta [Compilar](#compilar).
-4. Abre PowerShell en la carpeta extraída como el usuario de Companion, **sin elevar**. No necesitas instalar .NET. El script no cambia perfiles, tareas ni instalaciones anteriores.
+1. Install Companion. Make sure the Gateway accepts WebSocket connections over TLS at the root of your domain on port 443 and that Cloudflare Access protects it.
+2. In Cloudflare Zero Trust, create a **Service Token** for this PC only. In the Gateway application, add a **Service Auth** policy with **Include → Service Token** and select that token. Keep your existing policies.
+3. Extract **all files** from `AlfredConnector-Windows.zip` to a local folder. If you downloaded the source code instead, see [Build from source](#build-from-source).
+4. Open PowerShell in the extracted folder as the Windows user who runs Companion. **Do not run as administrator.** You do not need to install .NET. The installer leaves existing profiles, scheduled tasks, and previous installations untouched.
 
 ```powershell
 .\Install.ps1
 $dir = Join-Path $env:LOCALAPPDATA 'AlfredConnector\v2'
 $exe = Join-Path $dir 'app\AlfredConnector.exe'
 $config = Start-Process -FilePath $exe -ArgumentList '--configure' -Wait -PassThru
-if ($config.ExitCode -ne 0) { throw 'Configuración cancelada o incompleta' }
+if ($config.ExitCode -ne 0) { throw 'Setup was canceled or did not finish.' }
 ```
 
-En el formulario introduce **solo el nombre DNS** (sin `https://`, puerto ni ruta), elige la edición de Companion y el puerto local (por defecto `18943`). Comprueba el dominio: recibirá las cabeceras de Access. Introduce el **Client ID** y el **Client Secret** del Service Token, no la contraseña ni el token de OpenClaw.
+In **Gateway domain**, enter **only the DNS name**, without `https://`, a port, or a path. Check the domain carefully: it will receive the Cloudflare Access headers. Choose your **Windows Companion** edition and **Local port** (default `18943`). Enter the service token's **Client ID** and **Client Secret**, not your password or OpenClaw token. Select **Encrypt and save**.
 
-El dominio, puerto, edición y credenciales se guardan juntos en `%LOCALAPPDATA%\AlfredConnector\v2\connection.dpapi` mediante DPAPI para el usuario actual. No compartas ese archivo, los perfiles ni las copias de seguridad. DPAPI no aísla unos programas de otros dentro de la misma cuenta.
+AlfredConnector uses Windows DPAPI to encrypt the domain, port, edition, and credentials together for the current user. It stores them in `%LOCALAPPDATA%\AlfredConnector\v2\connection.dpapi`. Do not share this file, your profiles, or your backups. DPAPI does not isolate applications running under the same Windows account.
 
-## Comprobar y activar
+## Test the Gateway and start AlfredConnector
 
-En la misma consola, antes de modificar Companion:
+Before changing Companion, run this command in the same PowerShell session:
 
 ```powershell
 $probe = Start-Process -FilePath $exe -ArgumentList '--probe' -Wait -PassThru
-if ($probe.ExitCode -ne 0) { throw "No cambiar Companion. Código: $($probe.ExitCode)" }
+if ($probe.ExitCode -ne 0) { throw "Do not change Companion yet. Probe exit code: $($probe.ExitCode)" }
 ```
 
-`--probe` solo prueba el Gateway remoto. Un `0` confirma `connect.challenge`, no la edición seleccionada ni el emparejamiento.
+`--probe` tests only the remote Gateway. Exit code `0` means the Gateway returned `connect.challenge`. It does not confirm the selected Companion edition or node pairing.
 
-**Si ya usabas otro AlfredConnector:** la nueva versión no lee ni reemplaza el antiguo `access.dpapi`, que no incluía el dominio. Vuelve a introducir las credenciales o crea un token nuevo si no conservas el secreto. Puedes hacer la prueba anterior mientras el conector antiguo sigue activo. Tras el éxito, guarda la ruta de la acción anterior, detén su tarea y actualiza esa misma tarea para usar el nuevo `$exe`. No ejecutes los dos conectores en el mismo puerto. Si mantienes la URL local, **no edites el perfil ni vuelvas a emparejar**.
+**Migrating from a legacy installation:** AlfredConnector does not read or overwrite the old `access.dpapi` file, which did not include the domain. Enter your credentials again or create a new service token if you no longer have the secret. You can run the probe while the old connector is running. Once the probe succeeds, record the old executable path, stop the scheduled task, and change its action to run the new `$exe`. Do not run both connectors on the same port. If the local URL stays the same, **do not edit the profile or pair the node again**.
 
-**Para una instalación nueva:** crea una tarea en el Programador de tareas al iniciar sesión, solo para el usuario actual, sin elevación. Usa la ruta absoluta de `$exe` sin argumentos, con su carpeta `app` como directorio de inicio. Permite batería, sin límite de duración, sin instancias simultáneas y con tres reintentos a intervalos de un minuto.
+**New installation:** In Windows Task Scheduler, create a task that starts at sign-in and runs only while the current user is signed in, without elevated privileges. Use the full path in `$exe` with no arguments and set **Start in** to its `app` folder. Allow the task to run on battery power, remove the time limit, and prevent simultaneous instances. Set it to retry up to three times at one-minute intervals.
 
-1. Inicia la tarea y comprueba `Get-NetTCPConnection -LocalPort 18943 -State Listen`. Debe escuchar solo en `127.0.0.1` y el PID debe corresponder al nuevo ejecutable. Sustituye `18943` en todos los pasos si elegiste otro puerto.
-2. Si necesitas cambiar la URL, cierra Companion por completo y guarda una copia privada del perfil sin sobrescribir otra anterior. En el Gateway activo cambia **solo** `url` a `ws://127.0.0.1:18943`. Conserva `id`, `activeId`, `identityDirName` y los demás campos.
-   - Directa: `%APPDATA%\OpenClawTray\gateways.json`
-   - Store: `%LOCALAPPDATA%\Packages\OpenClawFoundation.OpenClaw_rfcbke2p71se2\LocalCache\Roaming\OpenClawTray\gateways.json`
-3. Abre Companion y ejecuta `openclaw nodes status --json` en el servidor. Comprueba la identidad del nodo, `paired: true` y `connected: true`, también después de volver a iniciar sesión. Si el nodo es nuevo, completa primero el emparejamiento normal de OpenClaw.
+1. Start the task and run `Get-NetTCPConnection -LocalPort 18943 -State Listen`. Confirm that the new executable owns the listening process and that it listens only on `127.0.0.1`. If you chose a different port, use it throughout these steps.
+2. If you need to change the URL, exit Companion completely and make a private backup of the profile without overwriting earlier backups. In the active Gateway entry, change **only** `url` to `ws://127.0.0.1:18943`. Keep `id`, `activeId`, `identityDirName`, and all other fields unchanged.
+   - Direct installation: `%APPDATA%\OpenClawTray\gateways.json`
+   - Microsoft Store: `%LOCALAPPDATA%\Packages\OpenClawFoundation.OpenClaw_rfcbke2p71se2\LocalCache\Roaming\OpenClawTray\gateways.json`
+3. Open Companion. For a new node, complete the standard OpenClaw pairing process first. Run `openclaw nodes status --json` on the server. Check the node's identity and confirm that it reports `paired: true` and `connected: true`. Repeat the check after signing out of Windows and back in.
 
-## Mantenimiento
+## Maintenance
 
-- **Rotar el token o cambiar parámetros:** repite `--configure` con los dos campos del token y después `--probe`. La tarea lee la configuración al arrancar: reiníciala tras la prueba. Revoca el token anterior cuando confirmes la conexión.
-- **Actualizar:** detén la tarea, renombra únicamente `v2\app` para conservar una copia y ejecuta `Install.ps1` desde el nuevo ZIP. El instalador no sobrescribe una carpeta `app` existente. La configuración se conserva. Vuelve a probar y arranca la tarea. Al incluir .NET en el paquete, recompila o actualiza también cuando se publiquen parches del runtime.
-- **Volver atrás:** detén la tarea nueva. Recupera la acción anterior si usabas otro conector o deshabilita la tarea si vuelves a una conexión directa. Restaura solo la URL anterior con Companion cerrado si la cambiaste. Comprueba el nodo antes de retirar los archivos o revocar credenciales que aún necesites.
+- **Rotate a token or change settings:** Run `--configure` again, enter both token fields, and run `--probe`. Restart the task after the probe succeeds because AlfredConnector reads its settings at startup. Confirm the connection before revoking the old token.
+- **Upgrade:** Stop the task, rename only `v2\app` to keep a backup, and run `Install.ps1` from the newly extracted ZIP. The installer will not overwrite an existing `app` folder. Your settings stay in place. Run the probe again and start the task. Because the package includes .NET, upgrade or rebuild when Microsoft releases runtime patches.
+- **Roll back:** Stop the new task. Restore the previous task action if you used another connector, or disable the task if you are returning to a direct connection. If you changed the URL, exit Companion and restore only the original URL. Verify the node before removing old files or revoking credentials.
 
-| Código de salida | Significado |
+## Exit codes
+
+| Code | Meaning |
 | --- | --- |
-| `0` | Operación correcta. |
-| `1`, `2` | Formulario cancelado o argumentos no admitidos. |
-| `3` | Configuración ausente, ilegible o inválida. Ejecuta `--configure` con la cuenta de Companion. |
-| `4`, `5`, `6` | Desafío inesperado, fallo de WebSocket o tiempo agotado, respectivamente. |
-| `7` | Error de E/S al iniciar el servidor local. Comprueba el puerto y otras instancias. |
-| `300`–`599` | Respuesta HTTP del destino. Para `302`, `401` o `403`, revisa el dominio, el token y la política de Access. |
+| `0` | Success. |
+| `1` | Setup canceled. |
+| `2` | Unsupported command-line arguments. |
+| `3` | Settings are missing, unreadable, or invalid. Run `--configure` as the user who runs Companion. |
+| `4` | The Gateway did not return the expected challenge. |
+| `5` | The WebSocket connection failed. |
+| `6` | The operation timed out. |
+| `7` | I/O error starting the local server. Check the port and look for other running instances. |
+| `300`–`599` | HTTP response from the remote endpoint. For `302`, `401`, or `403`, check the domain, service token, and Access policy. |
 
-## Compilar
+## Build from source
 
-En Windows, con el SDK de .NET 10 y acceso a NuGet, desde la raíz del proyecto:
+On Windows, install the .NET 10 SDK and make sure you have access to NuGet. From the repository root, run:
 
 ```powershell
 dotnet run --project .\tests\AlfredConnector.Tests.csproj -c Release
-if ($LASTEXITCODE -ne 0) { throw 'Fallaron las pruebas' }
+if ($LASTEXITCODE -ne 0) { throw 'Tests failed.' }
 .\Publish.ps1
 ```
 
-Las pruebas usan datos ficticios, DPAPI temporal y una conexión local sin acceder a perfiles instalados. `Publish.ps1` genera `artifacts\AlfredConnector-Windows.zip` con ambas arquitecturas, el instalador y este documento. Distribuye el ZIP como archivo de versión, no como parte del código fuente. No incluyas datos de instalación en el repositorio.
+The tests use sample data, a temporary DPAPI file, and a local connection. They do not access installed profiles. `Publish.ps1` creates `artifacts\AlfredConnector-Windows.zip` with both architectures, the installer, and this guide. Distribute the ZIP as a release asset rather than committing it to the repository. Keep local installation data out of source control.
 
-## Licencia
+## License
 
-AlfredConnector se distribuye bajo la [licencia MIT](LICENSE). Los componentes de .NET conservan sus propias licencias y avisos de terceros, incluidos en la carpeta `licenses` de cada arquitectura del ZIP.
+AlfredConnector is available under the [MIT License](LICENSE). The .NET components retain their own licenses and third-party notices. See the `licenses` folder for each architecture in the ZIP.

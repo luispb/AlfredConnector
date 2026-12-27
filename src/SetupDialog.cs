@@ -15,7 +15,7 @@ internal static class SetupDialog
         };
         var host = new TextBox { Left = 164, Top = 68, Width = 360, PlaceholderText = "gateway.example.org" };
         var mode = new ComboBox { Left = 164, Top = 108, Width = 360, DropDownStyle = ComboBoxStyle.DropDownList };
-        mode.Items.AddRange(["Instalación directa", "Microsoft Store"]);
+        mode.Items.AddRange(["Direct installation", "Microsoft Store"]);
         var port = new NumericUpDown
         {
             Left = 164, Top = 148, Width = 110,
@@ -23,18 +23,18 @@ internal static class SetupDialog
         };
         var id = new TextBox { Left = 164, Top = 188, Width = 360, UseSystemPasswordChar = true };
         var secret = new TextBox { Left = 164, Top = 228, Width = 360, UseSystemPasswordChar = true };
-        var save = new Button { Text = "Cifrar y guardar", Left = 354, Top = 284, Width = 170, Height = 34 };
-        var cancel = new Button { Text = "Cancelar", Left = 230, Top = 284, Width = 110, Height = 34, DialogResult = DialogResult.Cancel };
+        var save = new Button { Text = "Encrypt and save", Left = 354, Top = 284, Width = 170, Height = 34 };
+        var cancel = new Button { Text = "Cancel", Left = 230, Top = 284, Width = 110, Height = 34, DialogResult = DialogResult.Cancel };
         static Label Caption(string text, int top) => new() { Left = 18, Top = top + 3, Width = 144, Text = text };
         dialog.SuspendLayout();
         dialog.AutoScaleDimensions = new(96, 96);
         dialog.AutoScaleMode = AutoScaleMode.Dpi;
         dialog.Controls.AddRange([
             new Label { Left = 18, Top = 14, Width = 506, Height = 48,
-                Text = "Comprueba el dominio antes de guardar. Usa solo un Service Token de Cloudflare Access, nunca tu contraseña ni el token de OpenClaw." },
-            Caption("Dominio del Gateway", host.Top), host,
+                Text = "Check the domain before saving. Use a Cloudflare Access service token, not your password or OpenClaw token." },
+            Caption("Gateway domain", host.Top), host,
             Caption("Windows Companion", mode.Top), mode,
-            Caption("Puerto local", port.Top), port,
+            Caption("Local port", port.Top), port,
             Caption("Client ID", id.Top), id,
             Caption("Client Secret", secret.Top), secret, save, cancel
         ]);
@@ -53,7 +53,7 @@ internal static class SetupDialog
             }
             catch (Exception e) when (Settings.IsStorageError(e))
             {
-                MessageBox.Show(dialog, "No se pudo leer la configuración anterior. Si guardas, se reemplazará.");
+                MessageBox.Show(dialog, "Could not read the existing settings. Saving will replace them.");
             }
         }
 
@@ -81,7 +81,7 @@ internal static class SetupDialog
             }
             catch (Exception e) when (Settings.IsStorageError(e))
             {
-                MessageBox.Show(dialog, $"No se pudo guardar la configuración: {e.GetType().Name}");
+                MessageBox.Show(dialog, $"Could not save settings: {e.GetType().Name}");
             }
         };
         return dialog.ShowDialog() == DialogResult.OK ? 0 : 1;
